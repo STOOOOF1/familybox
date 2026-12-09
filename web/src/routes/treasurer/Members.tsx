@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, type Member } from '../../lib/api'
-import { monthLabel, thisMonth } from '../../lib/money'
+import { dateLabel, monthLabel, thisMonth } from '../../lib/money'
+import { displayPhone, normalizePhone, waLink } from '../../lib/phone'
 import { useAsync } from '../../lib/useAsync'
 import { Alert, Badge, Card, Field, Loading, useAction } from '../../components/ui'
 
@@ -15,13 +16,15 @@ const blank = (): Draft => ({
 })
 
 const fromMember = (m: Member): Draft => ({
-  id: m.id, user_id: m.user_id, full_name: m.full_name, email: m.email, phone: m.phone ?? '',
+  id: m.id, user_id: m.user_id, full_name: m.full_name, email: m.email ?? '', phone: displayPhone(m.phone),
   role: m.role, status: m.status, month: m.contributions_start.slice(0, 7),
 })
 
 export default function Members() {
   const { data, error, loading, reload } = useAsync(() => api.members())
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [invite, setInvite] = useState<{ name: string; phone: string; code: string } | null>(null)
+  const [copied, setCopied] = useState(false)
   const act = useAction()
 
   const original = draft?.id ? data?.find((m) => m.id === draft.id) : undefined
@@ -33,7 +36,9 @@ export default function Members() {
     const name = draft.full_name.trim()
     const email = draft.email.trim().toLowerCase()
     if (!name) return act.setError('الاسم مطلوب')
-    if (!/^\S+@\S+\.\S+$/.test(email)) return act.setError('البريد الإلكتروني غير صالح')
+    const phone = draft.user_id ? (original?.phone ?? '') : normalizePhone(draft.phone)
+    if (!phone) return act.setError('رقم جوال سعودي غير صحيح')
+    if (email && !/^\S+@\S+\.\S+$/.test(email)) return act.setError('البريد الإلكتروني غير صالح')
     if (!/^\d{4}-\d{2}$/.test(draft.month)) return act.setError('حدد شهر بداية الأقساط')
 
     const becomesTreasurer = draft.role === 'treasurer' && original?.role !== 'treasurer'
@@ -44,10 +49,10 @@ export default function Members() {
     if (wasTreasurer && draft.role !== 'treasurer'
       && !confirm(`سيتم سحب صلاحية الأمين من «${name}». هل أنت متأكد؟`)) return
 
-    const row: Partial<Member> & { email: string; full_name: string } = {
+    const row: Parameters<typeof api.saveMember>[0] = {
       full_name: name,
-      email: draft.user_id ? (original?.email ?? email) : email,
-      phone: draft.phone.trim() || null,
+      phone,
+      email: email || null,
       role: draft.role,
       status: draft.status,
       contributions_start: `${draft.month}-01`,
@@ -57,12 +62,57 @@ export default function Members() {
     if (ok) { setDraft(null); reload() }
   }
 
+  async function issueInvite(m: Member) {
+    const msg = m.user_id
+      ? `إعادة تعيين الرمز السري لـ«${m.full_name}»: سيُصدر رمز جديد صالح 7 أيام يستخدمه العضو لاختيار رمز سري جديد. متابعة؟`
+      : `إصدار رمز دعوة لـ«${m.full_name}» صالح 7 أيام؟ أي رمز سابق لم يُستخدم سيُلغى.`
+    if (!confirm(msg)) return
+    setInvite(null); setCopied(false)
+    let code = ''
+    const ok = await act.run(async () => { code = await api.createInvite(m.id) })
+    if (ok && code) {
+      setInvite({ name: m.full_name, phone: m.phone, code })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      reload()
+    }
+  }
+
+  async function copyCode() {
+    if (!invite) return
+    try { await navigator.clipboard.writeText(invite.code); setCopied(true) }
+    catch { act.setError('تعذّر النسخ، انسخ الرمز يدويًا') }
+  }
+
+  const inviteText = invite && `السلام عليكم ${invite.name.trim().split(/\s+/)[0]}،\nرمز الدعوة لصندوق العائلة: ${invite.code}\nصالح 7 أيام.\nادخل على ${window.location.origin} واختر "تفعيل / نسيت الرمز".`
+  const now = Date.now()
+
   return (
     <>
       <h1>الأعضاء</h1>
-      <Alert kind="info">أضف بريد العضو، ثم يدخل هو بنفس البريد برمز يصله</Alert>
+      <Alert kind="info">أضف رقم جوال العضو ثم أصدر له رمز دعوة وأرسله له عبر واتساب. يدخل العضو بجواله ورمز الدعوة ويختار رمزه السري. إن نسي رمزه السري أصدر له رمزًا جديدًا.</Alert>
       <Alert>{error}</Alert>
+      <Alert>{!draft && act.error}</Alert>
       <Alert kind="ok">{act.ok}</Alert>
+
+      {invite && (
+        <Card title={`رمز الدعوة: ${invite.name}`} actions={
+          <button type="button" className="secondary" onClick={() => setInvite(null)}>إخفاء</button>}>
+          <div dir="ltr" style={{
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: '2.2rem',
+            fontWeight: 700, letterSpacing: '0.3em', textAlign: 'center', padding: '0.75rem',
+            border: '2px dashed currentColor', borderRadius: 8, background: 'rgba(250, 204, 21, 0.15)',
+            margin: '0.5rem 0',
+          }}>{invite.code}</div>
+          <div className="row">
+            <button type="button" onClick={copyCode}>{copied ? 'تم النسخ ✓' : 'نسخ الرمز'}</button>
+            <a style={{ borderRadius: 9, padding: '.55rem 1rem', background: '#25D366', color: '#fff',
+              fontWeight: 600, textDecoration: 'none', display: 'inline-block' }} href={waLink(invite.phone, inviteText ?? '')} target="_blank" rel="noopener noreferrer">
+              إرسال عبر واتساب
+            </a>
+          </div>
+          <p className="muted">لن يظهر الرمز مرة أخرى · الجوال: <span dir="ltr">{displayPhone(invite.phone)}</span></p>
+        </Card>
+      )}
 
       {draft && (
         <Card title={draft.id ? `تعديل: ${original?.full_name ?? ''}` : 'إضافة عضو'}>
@@ -71,13 +121,13 @@ export default function Members() {
               <Field label="الاسم الكامل">
                 <input value={draft.full_name} onChange={(e) => set('full_name', e.target.value)} required />
               </Field>
-              <Field label="البريد الإلكتروني"
-                hint={draft.user_id ? 'لا يمكن تغيير البريد بعد أن سجّل العضو الدخول' : 'يدخل العضو بهذا البريد'}>
-                <input type="email" dir="ltr" value={draft.email} disabled={!!draft.user_id}
-                  onChange={(e) => set('email', e.target.value)} required />
+              <Field label="الجوال"
+                hint={draft.user_id ? 'لا يمكن تغيير الجوال بعد تفعيل العضو لحسابه' : 'يدخل العضو بهذا الجوال، مثل 05XXXXXXXX'}>
+                <input type="tel" dir="ltr" inputMode="tel" placeholder="05XXXXXXXX" value={draft.phone}
+                  disabled={!!draft.user_id} onChange={(e) => set('phone', e.target.value)} required />
               </Field>
-              <Field label="الجوال (اختياري)">
-                <input type="tel" dir="ltr" value={draft.phone} onChange={(e) => set('phone', e.target.value)} />
+              <Field label="البريد الإلكتروني (اختياري)" hint="للتواصل فقط">
+                <input type="email" dir="ltr" value={draft.email} onChange={(e) => set('email', e.target.value)} />
               </Field>
             </div>
             <div className="row">
@@ -111,22 +161,31 @@ export default function Members() {
         {loading && !data ? <Loading /> : !data?.length ? <p className="muted">لا يوجد أعضاء بعد.</p> : (
           <div className="table-wrap"><table>
             <thead><tr>
-              <th>الاسم</th><th>البريد</th><th>الجوال</th><th>الدور</th><th>الحالة</th>
+              <th>الاسم</th><th>الجوال</th><th>الدور</th><th>الحالة</th>
               <th>بداية الأقساط</th><th>الدخول</th><th></th>
             </tr></thead>
             <tbody>{data.map((m) => (
               <tr key={m.id}>
-                <td>{m.full_name}</td>
-                <td dir="ltr">{m.email}</td>
-                <td dir="ltr">{m.phone ?? '—'}</td>
+                <td>{m.full_name}{m.email && <div className="muted" dir="ltr">{m.email}</div>}</td>
+                <td dir="ltr">{displayPhone(m.phone) || '—'}</td>
                 <td>{m.role === 'treasurer' ? <Badge>أمين</Badge> : 'عضو'}</td>
                 <td>{m.status === 'active' ? <Badge tone="good">نشط</Badge> : <Badge tone="muted">موقوف</Badge>}</td>
                 <td>{monthLabel(m.contributions_start)}</td>
-                <td>{m.user_id ? <Badge tone="good">سجّل الدخول</Badge> : <Badge tone="muted">لم يدخل بعد</Badge>}</td>
-                <td><button className="link" onClick={() => {
-                  act.setOk(null); act.setError(null); setDraft(fromMember(m))
-                  window.scrollTo({ top: 0, behavior: 'smooth' })
-                }}>تعديل</button></td>
+                <td>{m.user_id ? <Badge tone="good">مفعَّل</Badge>
+                  : m.invite_expires && new Date(m.invite_expires).getTime() > now
+                    ? <Badge tone="warn">دعوة سارية حتى {dateLabel(m.invite_expires)}</Badge>
+                    : <Badge tone="muted">لم يُفعَّل</Badge>}</td>
+                <td style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap' }}>
+                  <button className="link" onClick={() => {
+                    act.setOk(null); act.setError(null); setDraft(fromMember(m))
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}>تعديل</button>
+                  {m.status === 'active' && (
+                    <button className="link" disabled={act.busy} onClick={() => issueInvite(m)}>
+                      {m.user_id ? 'إعادة تعيين الرمز السري' : 'إصدار رمز دعوة'}
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}</tbody>
           </table></div>
