@@ -39,7 +39,7 @@ docs/ROADMAP.md       خطة المراحل القادمة
 ### ٢. إعدادات Auth في Supabase
 
 - أبقِ مزوّد **Email** مفعّلًا، و**عطّل Confirm email**. حساب الدخول يُنشأ داخليًا ببريد شكلي `9665XXXXXXXX@familybox.local` ولا يُرسل إليه أي بريد.
-- اضبط **Site URL** على نطاق Netlify.
+- اضبط **Site URL** على `https://stoooof1.github.io/familybox/`.
 - لا حاجة لمزوّد SMS.
 
 ### ٣. الواجهة محليًا
@@ -57,13 +57,10 @@ npm install && npm run dev
 | `VITE_SUPABASE_URL` | رابط المشروع `https://<ref>.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | المفتاح العام (publishable/anon) |
 
-### ٤. النشر على Netlify
+### ٤. النشر على GitHub Pages
 
-- Base directory: `web`
-- Build command: `npm run build`
-- Publish directory: `dist`
-- أضف المتغيرين `VITE_SUPABASE_URL` و`VITE_SUPABASE_ANON_KEY` في إعدادات البيئة.
-- ملف `web/public/_redirects` يوجّه كل المسارات إلى `index.html`.
+كل دفع إلى الفرع الرئيسي يبني الواجهة وينشرها تلقائيًا عبر `.github/workflows/pages.yml` على:
+https://stoooof1.github.io/familybox/
 
 ### ٥. اختبارات قاعدة البيانات
 

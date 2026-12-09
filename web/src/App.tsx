@@ -36,7 +36,7 @@ function TreasurerOnly({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Gate>
           <Routes>
             <Route element={<Layout />}>

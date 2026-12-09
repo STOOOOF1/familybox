@@ -7,7 +7,7 @@ export default function Layout() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand"><img src="/favicon.svg" alt="" width={28} height={28} /> صندوق العائلة</div>
+        <div className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={28} height={28} /> صندوق العائلة</div>
         <nav>
           <NavLink to="/" end>لوحتي</NavLink>
           <NavLink to="/loan">طلب قرض</NavLink>

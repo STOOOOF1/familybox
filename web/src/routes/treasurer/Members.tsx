@@ -83,7 +83,7 @@ export default function Members() {
     catch { act.setError('تعذّر النسخ، انسخ الرمز يدويًا') }
   }
 
-  const inviteText = invite && `السلام عليكم ${invite.name.trim().split(/\s+/)[0]}،\nرمز الدعوة لصندوق العائلة: ${invite.code}\nصالح 7 أيام.\nادخل على ${window.location.origin} واختر "تفعيل / نسيت الرمز".`
+  const inviteText = invite && `السلام عليكم ${invite.name.trim().split(/\s+/)[0]}،\nرمز الدعوة لصندوق العائلة: ${invite.code}\nصالح 7 أيام.\nادخل على ${window.location.origin}${import.meta.env.BASE_URL} واختر "تفعيل / نسيت الرمز".`
   const now = Date.now()
 
   return (
