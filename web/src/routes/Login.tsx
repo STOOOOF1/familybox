@@ -23,7 +23,10 @@ export default function Login() {
     setBusy(false)
     if (err) {
       const m = err.message ?? ''
-      setError(/غير مسجّل|غير مسجل|not registered/i.test(m) ? m : errMsg(err))
+      // Supabase يُخفي رسالة التريقر ويعيد "Database error saving new user"
+      setError(/غير مسجّل|غير مسجل|not registered|Database error saving new user/i.test(m)
+        ? 'هذا البريد غير مسجّل في الصندوق. تواصل مع أمين الصندوق.'
+        : errMsg(err))
       return
     }
     setEmail(addr)
