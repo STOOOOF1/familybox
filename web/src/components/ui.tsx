@@ -1,0 +1,63 @@
+import { useState, type ReactNode } from 'react'
+import { sar, monthLabel } from '../lib/money'
+import type { ScheduleRow } from '../lib/api'
+
+export const Card = ({ title, actions, children }: { title?: ReactNode; actions?: ReactNode; children: ReactNode }) => (
+  <section className="card">
+    {(title || actions) && <header className="card-h"><h2>{title}</h2>{actions}</header>}
+    {children}
+  </section>
+)
+
+export const Stat = ({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'good' | 'warn' | 'bad' }) => (
+  <div className={`stat ${tone ?? ''}`}>
+    <span className="stat-l">{label}</span>
+    <strong className="stat-v">{value}</strong>
+    {hint && <small className="stat-h">{hint}</small>}
+  </div>
+)
+
+export const Stats = ({ children }: { children: ReactNode }) => <div className="stats">{children}</div>
+
+export const Alert = ({ kind = 'error', children }: { kind?: 'error' | 'ok' | 'info'; children: ReactNode }) =>
+  children ? <div className={`alert ${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div> : null
+
+export const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
+  <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>
+)
+
+export const Loading = () => <p className="muted">جارٍ التحميل…</p>
+
+export const Badge = ({ tone, children }: { tone?: 'good' | 'warn' | 'bad' | 'muted'; children: ReactNode }) =>
+  <span className={`badge ${tone ?? ''}`}>{children}</span>
+
+/** زر ينفذ عملية غير متزامنة ويعرض حالة الانتظار والخطأ */
+export function useAction() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
+  const run = async (fn: () => Promise<unknown>, okMsg?: string) => {
+    setBusy(true); setError(null); setOk(null)
+    try { await fn(); if (okMsg) setOk(okMsg); return true }
+    catch (e) { setError((e as { message?: string })?.message ?? String(e)); return false }
+    finally { setBusy(false) }
+  }
+  return { busy, error, ok, run, setError, setOk }
+}
+
+export function LoanScheduleTable({ rows }: { rows: ScheduleRow[] }) {
+  const thisMonth = new Date().toISOString().slice(0, 7)
+  return (
+    <div className="table-wrap"><table>
+      <thead><tr><th>#</th><th>الشهر</th><th>القسط</th><th>المسدد</th><th>الحالة</th></tr></thead>
+      <tbody>{rows.map((r) => {
+        const done = r.paid >= r.amount
+        const late = !done && r.due_month.slice(0, 7) < thisMonth
+        return <tr key={r.seq}>
+          <td>{r.seq}</td><td>{monthLabel(r.due_month)}</td><td>{sar(r.amount)}</td><td>{sar(r.paid)}</td>
+          <td>{done ? <Badge tone="good">مسدد</Badge> : late ? <Badge tone="warn">متأخر</Badge> : r.paid > 0 ? <Badge>جزئي</Badge> : <Badge tone="muted">قادم</Badge>}</td>
+        </tr>
+      })}</tbody>
+    </table></div>
+  )
+}
