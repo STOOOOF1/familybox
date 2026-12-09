@@ -15,34 +15,48 @@ begin
 end $$;
 grant execute on function pg_temp.act_as(uuid), pg_temp.expect_error(text, text) to authenticated;
 
-\echo '— إعداد أعضاء تجريبيين'
-insert into public.members(email, full_name, role, contributions_start) values
-  ('t@test.local', 'أمين تجريبي', 'treasurer', date_trunc('month', current_date - interval '2 months')),
-  ('a@test.local', 'عضو أ', 'member', date_trunc('month', current_date - interval '2 months')),
-  ('b@test.local', 'عضو ب', 'member', date_trunc('month', current_date));
-insert into auth.users(id, email) values
-  ('11111111-1111-1111-1111-111111111111', 'T@test.local'),
-  ('22222222-2222-2222-2222-222222222222', 'a@test.local'),
-  ('33333333-3333-3333-3333-333333333333', 'b@test.local');
+\echo '— إعداد أعضاء تجريبيين (بالجوال + رمز دعوة)'
+insert into public.members(phone, full_name, role, contributions_start,
+                           invite_hash, invite_expires) values
+  ('+966500000001', 'أمين تجريبي', 'treasurer', date_trunc('month', current_date - interval '2 months'),
+   extensions.crypt('11111111', extensions.gen_salt('bf')), now() + interval '1 day'),
+  ('+966500000002', 'عضو أ', 'member', date_trunc('month', current_date - interval '2 months'),
+   extensions.crypt('22222222', extensions.gen_salt('bf')), now() + interval '1 day'),
+  ('+966500000003', 'عضو ب', 'member', date_trunc('month', current_date),
+   extensions.crypt('33333333', extensions.gen_salt('bf')), now() + interval '1 day');
+
+\echo '— رمز دعوة خاطئ أو جوال غير مسجّل يُرفض'
+select pg_temp.expect_error($q$insert into auth.users(email, raw_user_meta_data)
+  values ('966500000002@familybox.local', '{"invite_code":"99999999"}')$q$, '%رمز الدعوة غير صحيح%');
+select pg_temp.expect_error($q$insert into auth.users(email, raw_user_meta_data)
+  values ('966599999999@familybox.local', '{"invite_code":"22222222"}')$q$, '%رمز الدعوة غير صحيح%');
+select pg_temp.expect_error($q$insert into auth.users(email) values ('x@evil.local')$q$, '%غير صحيح%');
+
+insert into auth.users(id, email, raw_user_meta_data) values
+  ('11111111-1111-1111-1111-111111111111', '966500000001@familybox.local', '{"invite_code":"11111111"}'),
+  ('22222222-2222-2222-2222-222222222222', '966500000002@familybox.local', '{"invite_code":"22222222"}'),
+  ('33333333-3333-3333-3333-333333333333', '966500000003@familybox.local', '{"invite_code":"33333333"}');
 
 do $$ begin
-  assert (select count(*) from public.members where user_id is not null) = 3, 'ربط الحسابات بالبريد';
+  assert (select count(*) from public.members where user_id is not null) = 3, 'ربط الحسابات بالجوال';
+  assert (select count(*) from public.members where invite_hash is not null) = 0, 'أُبطلت رموز الدعوة';
 end $$;
 
-\echo '— تسجيل بريد غير مسجّل يُرفض'
-select pg_temp.expect_error($q$insert into auth.users(email) values ('x@evil.local')$q$, '%غير مسجّل%');
+\echo '— الرمز لا يُستعمل مرتين'
+select pg_temp.expect_error($q$insert into auth.users(email, raw_user_meta_data)
+  values ('966500000002@familybox.local', '{"invite_code":"22222222"}')$q$, '%غير صحيح%');
 
 \echo '— الأمين: إعدادات + رصيد افتتاحي (١٣٨٤ نقدًا + ٨٠٠ ديونًا)'
 set role authenticated;
 select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
 select public.set_settings(10000, 20, null, 12);
 select public.record_opening_cash(138400);
-select public.record_opening_loan((select id from public.members where email='a@test.local'),
+select public.record_opening_loan((select id from public.members where phone='+966500000002'),
                                   50000, 5, date_trunc('month', current_date)::date);
-select public.record_opening_loan((select id from public.members where email='b@test.local'),
+select public.record_opening_loan((select id from public.members where phone='+966500000003'),
                                   30000, 3, date_trunc('month', current_date)::date);
-select public.record_opening_equity((select id from public.members where email='a@test.local'), 120000);
-select public.record_opening_equity((select id from public.members where email='b@test.local'), 98400);
+select public.record_opening_equity((select id from public.members where phone='+966500000002'), 120000);
+select public.record_opening_equity((select id from public.members where phone='+966500000003'), 98400);
 
 do $$ declare f record; begin
   select * into f from public.fund_summary();
@@ -56,7 +70,7 @@ do $$ declare f record; begin
 end $$;
 
 \echo '— قسط شهري'
-select public.record_contribution((select id from public.members where email='a@test.local'),
+select public.record_contribution((select id from public.members where phone='+966500000002'),
                                   10000, current_date);
 
 \echo '— العضو أ: يرى نفسه فقط'
@@ -120,7 +134,44 @@ do $$ declare d bigint; begin
   raise notice 'OK الفرق %', d;
 end $$;
 
+\echo '— إعادة تعيين الرمز السري برمز دعوة جديد'
+create temp table t_code as select public.create_invite((select id from public.members where phone='+966500000002')) c;
+grant select on t_code to anon;
 reset role;
+set role anon;
+do $$ begin
+  assert public.reset_pin('+966500000002', '00000000', 'secret123') = false, 'رمز خاطئ';
+  assert public.reset_pin('+966500000002', (select c from t_code), 'secret123') = true, 'رمز صحيح';
+  assert public.reset_pin('+966500000002', (select c from t_code), 'secret456') = false, 'لا يُستعمل مرتين';
+  raise notice 'OK إعادة تعيين الرمز السري';
+end $$;
+reset role;
+do $$ begin
+  assert (select encrypted_password = extensions.crypt('secret123', encrypted_password)
+            from auth.users where id = '22222222-2222-2222-2222-222222222222'), 'تغيّر الرمز السري';
+end $$;
+
+\echo '— خمس محاولات خاطئة تُبطل الرمز'
+set role authenticated;
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+create temp table t_code2 as select public.create_invite((select id from public.members where phone='+966500000003')) c;
+grant select on t_code2 to anon;
+reset role;
+set role anon;
+do $$ begin
+  for i in 1..5 loop perform public.reset_pin('+966500000003', '00000000', 'secret123'); end loop;
+  assert public.reset_pin('+966500000003', (select c from t_code2), 'secret123') = false, 'أُبطل بعد 5 محاولات';
+  raise notice 'OK قفل بعد 5 محاولات';
+end $$;
+reset role;
+
+\echo '— العضو لا يقرأ hash الدعوة ولا يصدر دعوات'
+set role authenticated;
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+select pg_temp.expect_error($q$select invite_hash from public.members$q$, '%permission denied%');
+select pg_temp.expect_error($q$select public.create_invite(public.current_member_id())$q$, '%لأمين الصندوق%');
+reset role;
+
 \echo '— الدفتر لا يُعدَّل حتى من المالك'
 select pg_temp.expect_error($q$update public.ledger_entries set note = 'x'$q$, '%لا يجوز%');
 

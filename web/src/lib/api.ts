@@ -1,9 +1,11 @@
 import { supabase } from './supabase'
 
 export type Member = {
-  id: string; user_id: string | null; email: string; full_name: string; phone: string | null
+  id: string; user_id: string | null; email: string | null; full_name: string; phone: string
   role: 'member' | 'treasurer'; status: 'active' | 'inactive'; contributions_start: string
+  invite_expires: string | null
 }
+const MEMBER_COLS = 'id,user_id,email,full_name,phone,role,status,contributions_start,invite_expires'
 export type FundSummary = {
   cash: number; receivables: number; assets: number; equity: number; unallocated: number
   reserve: number; available: number; reserve_percent: number; monthly_installment: number
@@ -49,7 +51,7 @@ export const api = {
   async me(): Promise<Member | null> {
     const { data: u } = await supabase.auth.getUser()
     if (!u.user) return null
-    const { data, error } = await supabase.from('members').select('*').eq('user_id', u.user.id).maybeSingle()
+    const { data, error } = await supabase.from('members').select(MEMBER_COLS).eq('user_id', u.user.id).maybeSingle()
     if (error) throw error
     return data as Member | null
   },
@@ -72,12 +74,12 @@ export const api = {
     return (data as LedgerEntry[]).map(nums)
   },
   async members() {
-    const { data, error } = await supabase.from('members').select('*').order('full_name')
+    const { data, error } = await supabase.from('members').select(MEMBER_COLS).order('full_name')
     if (error) throw error
     return data as Member[]
   },
-  async saveMember(m: Partial<Member> & { email: string; full_name: string }) {
-    const row = { ...m, email: m.email.trim().toLowerCase() }
+  async saveMember(m: Partial<Omit<Member, 'invite_expires' | 'user_id'>> & { phone: string; full_name: string }) {
+    const row = { ...m, email: m.email?.trim().toLowerCase() || null }
     const { error } = m.id
       ? await supabase.from('members').update(row).eq('id', m.id)
       : await supabase.from('members').insert(row)
@@ -88,6 +90,9 @@ export const api = {
     if (error) throw error
     return (data as Reconciliation[]).map(nums)
   },
+  createInvite: (member: string) => rpc<string>('create_invite', { p_member: member }),
+  resetPin: (phone: string, code: string, pin: string) =>
+    rpc<boolean>('reset_pin', { p_phone: phone, p_code: code, p_new_pin: pin }),
   requestLoan: (amount: number, purpose: string, months: number) =>
     rpc<string>('request_loan', { p_amount: amount, p_purpose: purpose, p_months: months }),
   cancelLoan: (loan: string) => rpc<void>('cancel_loan_request', { p_loan: loan }),

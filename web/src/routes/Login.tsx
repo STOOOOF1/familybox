@@ -1,82 +1,157 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
-import { errMsg } from '../lib/api'
+import { api, errMsg } from '../lib/api'
+import { normalizePhone, loginEmail } from '../lib/phone'
 import { Alert, Field } from '../components/ui'
 
+type Mode = 'login' | 'activate'
+
+const BAD_PHONE = 'رقم جوال سعودي غير صحيح'
+const BAD_CREDS = 'رقم الجوال أو الرمز السري غير صحيح'
+const BAD_INVITE = 'رقم الجوال أو رمز الدعوة غير صحيح (أو انتهت صلاحيته)'
+const CONFIRM_EMAIL = 'يجب تعطيل تأكيد البريد في إعدادات Supabase (Confirm email)'
+
+/** يحوّل الأرقام العربية/الفارسية إلى لاتينية ويحذف غير الأرقام */
+const digits = (s: string) =>
+  s.replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
+    .replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))
+    .replace(/\D/g, '')
+
+/** الرمز السري: إن كان أرقامًا فقط (عربية أو لاتينية) يوحَّد إلى أرقام لاتينية */
+const normPin = (s: string) => (/^[\s0-9٠-٩۰-۹]+$/.test(s) ? digits(s) : s)
+
 export default function Login() {
-  const [email, setEmail] = useState('')
-  const [step, setStep] = useState<'email' | 'code'>('email')
+  const [mode, setMode] = useState<Mode>('login')
+  const [phone, setPhone] = useState('')
+  const [pin, setPin] = useState('')
   const [code, setCode] = useState('')
+  const [pin2, setPin2] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [info, setInfo] = useState<string | null>(null)
 
-  const sendCode = async (e?: FormEvent) => {
-    e?.preventDefault()
-    const addr = email.trim().toLowerCase()
-    if (!addr) { setError('أدخل بريدك الإلكتروني'); return }
-    setBusy(true); setError(null); setInfo(null)
-    const { error: err } = await supabase.auth.signInWithOtp({
-      email: addr,
-      options: { shouldCreateUser: true, emailRedirectTo: window.location.origin },
-    })
-    setBusy(false)
-    if (err) {
-      const m = err.message ?? ''
-      // Supabase يُخفي رسالة التريقر ويعيد "Database error saving new user"
-      setError(/غير مسجّل|غير مسجل|not registered|Database error saving new user/i.test(m)
-        ? 'هذا البريد غير مسجّل في الصندوق. تواصل مع أمين الصندوق.'
-        : errMsg(err))
-      return
-    }
-    setEmail(addr)
-    setCode('')
-    setStep('code')
-    setInfo('أرسلنا رمزًا/رابطًا إلى بريدك')
+  const switchMode = (m: Mode) => { setMode(m); setError(null); setPin(''); setPin2(''); setCode('') }
+
+  /** تسجيل الدخول؛ يعيد رسالة خطأ أو null عند النجاح */
+  const signIn = async (p: string, secret: string): Promise<string | null> => {
+    const { error: err } = await supabase.auth.signInWithPassword({ email: loginEmail(p), password: secret })
+    if (!err) return null
+    if (/Invalid login credentials/i.test(err.message)) return BAD_CREDS
+    if (/Email not confirmed/i.test(err.message)) return CONFIRM_EMAIL
+    return errMsg(err)
   }
 
-  const verify = async (e: FormEvent) => {
+  const login = async (e: FormEvent) => {
     e.preventDefault()
-    const token = code.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g, '')
-    if (token.length !== 6) { setError('الرمز يتكون من ٦ أرقام'); return }
+    const p = normalizePhone(phone)
+    if (!p) { setError(BAD_PHONE); return }
+    const secret = normPin(pin)
+    if (!secret) { setError('أدخل الرمز السري'); return }
     setBusy(true); setError(null)
-    const { error: err } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
-    setBusy(false)
-    if (err) setError(/expired|invalid/i.test(err.message) ? 'الرمز غير صحيح أو منتهي الصلاحية' : errMsg(err))
+    try {
+      const msg = await signIn(p, secret)
+      if (msg) { setError(msg); setBusy(false) }
+      // عند النجاح يتولى مستمع حالة الدخول التنقل
+    } catch (err) { setError(errMsg(err)); setBusy(false) }
   }
+
+  const activate = async (e: FormEvent) => {
+    e.preventDefault()
+    const p = normalizePhone(phone)
+    if (!p) { setError(BAD_PHONE); return }
+    const c = digits(code)
+    if (c.length !== 8) { setError('رمز الدعوة يتكون من 8 أرقام'); return }
+    const newPin = normPin(pin)
+    if (newPin.length < 6) { setError('الرمز السري 6 خانات على الأقل'); return }
+    const confirm = normPin(pin2)
+    if (newPin !== confirm) { setError('الرمز السري وتأكيده غير متطابقين'); return }
+
+    setBusy(true); setError(null)
+    const fail = (m: string) => { setError(m); setBusy(false) }
+    try {
+      const { data, error: err } = await supabase.auth.signUp({
+        email: loginEmail(p), password: newPin, options: { data: { invite_code: c } },
+      })
+      if (err) {
+        const m = err.message ?? ''
+        if (/already registered|already exists/i.test(m)) {
+          // حساب موجود: نسيان الرمز السري → إعادة تعيينه برمز الدعوة
+          const ok = await api.resetPin(p, c, newPin)
+          if (!ok) return fail(BAD_INVITE)
+          const msg = await signIn(p, newPin)
+          if (msg) return fail(msg)
+          return
+        }
+        if (/Database error saving new user/i.test(m)) return fail(BAD_INVITE)
+        return fail(errMsg(err))
+      }
+      if (!data.session) {
+        const msg = await signIn(p, newPin)
+        if (msg) return fail(msg)
+      }
+      // نجاح: مستمع حالة الدخول يتولى التنقل
+    } catch (err) { fail(errMsg(err)) }
+  }
+
+  const phoneField = (
+    <Field label="رقم الجوال">
+      <input type="tel" inputMode="tel" dir="ltr" autoComplete="tel" required value={phone}
+        onChange={(e) => setPhone(e.target.value)} placeholder="05XXXXXXXX" />
+    </Field>
+  )
 
   return (
     <div className="center">
       <section className="card narrow">
         <h1>صندوق العائلة</h1>
-        {step === 'email' ? (
-          <form onSubmit={sendCode}>
-            <p className="muted">أدخل بريدك الإلكتروني المسجّل في الصندوق لتصلك رسالة الدخول.</p>
-            <Field label="البريد الإلكتروني">
-              <input type="email" dir="ltr" autoComplete="email" required value={email}
-                onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
+        <div role="tablist" style={{ display: 'flex', gap: '.5rem', marginBottom: '1rem' }}>
+          <button type="button" role="tab" aria-selected={mode === 'login'} style={{ flex: 1 }}
+            className={mode === 'login' ? '' : 'secondary'} disabled={busy} onClick={() => switchMode('login')}>
+            الدخول
+          </button>
+          <button type="button" role="tab" aria-selected={mode === 'activate'} style={{ flex: 1 }}
+            className={mode === 'activate' ? '' : 'secondary'} disabled={busy} onClick={() => switchMode('activate')}>
+            تفعيل / نسيت الرمز
+          </button>
+        </div>
+
+        {mode === 'login' ? (
+          <form onSubmit={login}>
+            {phoneField}
+            <Field label="الرمز السري">
+              <input type="password" inputMode="numeric" dir="ltr" autoComplete="current-password" required
+                value={pin} onChange={(e) => setPin(e.target.value)} />
             </Field>
             <Alert>{error}</Alert>
-            <button type="submit" disabled={busy}>{busy ? 'جارٍ الإرسال…' : 'إرسال رمز الدخول'}</button>
+            <button type="submit" disabled={busy} style={{ width: '100%' }}>{busy ? 'جارٍ الدخول…' : 'دخول'}</button>
+            <p style={{ textAlign: 'center', marginTop: '1rem' }}>
+              <button type="button" className="link" disabled={busy} onClick={() => switchMode('activate')}>
+                أول مرة أو نسيت الرمز السري؟
+              </button>
+            </p>
           </form>
         ) : (
-          <form onSubmit={verify}>
-            <Alert kind="ok">{info}</Alert>
-            <p className="muted">
-              أرسلنا رسالة إلى <b dir="ltr">{email}</b>. يمكنك الضغط على الرابط في الرسالة مباشرةً،
-              أو إدخال الرمز المكوّن من ٦ أرقام هنا.
-            </p>
-            <Field label="رمز الدخول">
-              <input inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
-                value={code} onChange={(e) => setCode(e.target.value)} placeholder="000000" autoFocus />
+          <form onSubmit={activate}>
+            <p className="muted">أدخل رمز الدعوة (8 أرقام) الذي أرسله لك أمين الصندوق، ثم اختر رمزك السري</p>
+            {phoneField}
+            <Field label="رمز الدعوة">
+              <input inputMode="numeric" dir="ltr" autoComplete="one-time-code" required maxLength={8}
+                value={code} onChange={(e) => setCode(digits(e.target.value))} placeholder="00000000" />
+            </Field>
+            <Field label="الرمز السري الجديد" hint="6 خانات على الأقل">
+              <input type="password" inputMode="numeric" dir="ltr" autoComplete="new-password" required minLength={6}
+                value={pin} onChange={(e) => setPin(e.target.value)} />
+            </Field>
+            <Field label="تأكيد الرمز السري">
+              <input type="password" inputMode="numeric" dir="ltr" autoComplete="new-password" required minLength={6}
+                value={pin2} onChange={(e) => setPin2(e.target.value)} />
             </Field>
             <Alert>{error}</Alert>
-            <button type="submit" disabled={busy}>{busy ? 'جارٍ التحقق…' : 'دخول'}</button>
-            <div className="row">
-              <button type="button" className="link" disabled={busy} onClick={() => sendCode()}>إعادة إرسال الرمز</button>
-              <button type="button" className="link" disabled={busy}
-                onClick={() => { setStep('email'); setError(null); setInfo(null); setCode('') }}>تغيير البريد</button>
-            </div>
+            <button type="submit" disabled={busy} style={{ width: '100%' }}>{busy ? 'جارٍ التفعيل…' : 'تفعيل والدخول'}</button>
+            <p style={{ textAlign: 'center', marginTop: '1rem' }}>
+              <button type="button" className="link" disabled={busy} onClick={() => switchMode('login')}>
+                لديك رمز سري؟ الدخول
+              </button>
+            </p>
           </form>
         )}
       </section>
