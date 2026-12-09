@@ -91,8 +91,9 @@ export const api = {
     return (data as Reconciliation[]).map(nums)
   },
   createInvite: (member: string) => rpc<string>('create_invite', { p_member: member }),
-  resetPin: (phone: string, code: string, pin: string) =>
-    rpc<boolean>('reset_pin', { p_phone: phone, p_code: code, p_new_pin: pin }),
+  /** تفعيل الحساب أول مرة أو إعادة تعيين الرمز السري برمز دعوة */
+  activate: (phone: string, code: string, pin: string) =>
+    rpc<boolean>('activate_account', { p_phone: phone, p_code: code, p_new_pin: pin }),
   requestLoan: (amount: number, purpose: string, months: number) =>
     rpc<string>('request_loan', { p_amount: amount, p_purpose: purpose, p_months: months }),
   cancelLoan: (loan: string) => rpc<void>('cancel_loan_request', { p_loan: loan }),

@@ -9,7 +9,7 @@ type Mode = 'login' | 'activate'
 const BAD_PHONE = 'رقم جوال سعودي غير صحيح'
 const BAD_CREDS = 'رقم الجوال أو الرمز السري غير صحيح'
 const BAD_INVITE = 'رقم الجوال أو رمز الدعوة غير صحيح (أو انتهت صلاحيته)'
-const CONFIRM_EMAIL = 'يجب تعطيل تأكيد البريد في إعدادات Supabase (Confirm email)'
+const CONFIRM_EMAIL = 'تعذّر الدخول: الحساب غير مؤكَّد. تواصل مع مسؤول النظام'
 
 /** يحوّل الأرقام العربية/الفارسية إلى لاتينية ويحذف غير الأرقام */
 const digits = (s: string) =>
@@ -68,26 +68,11 @@ export default function Login() {
     setBusy(true); setError(null)
     const fail = (m: string) => { setError(m); setBusy(false) }
     try {
-      const { data, error: err } = await supabase.auth.signUp({
-        email: loginEmail(p), password: newPin, options: { data: { invite_code: c } },
-      })
-      if (err) {
-        const m = err.message ?? ''
-        if (/already registered|already exists/i.test(m)) {
-          // حساب موجود: نسيان الرمز السري → إعادة تعيينه برمز الدعوة
-          const ok = await api.resetPin(p, c, newPin)
-          if (!ok) return fail(BAD_INVITE)
-          const msg = await signIn(p, newPin)
-          if (msg) return fail(msg)
-          return
-        }
-        if (/Database error saving new user/i.test(m)) return fail(BAD_INVITE)
-        return fail(errMsg(err))
-      }
-      if (!data.session) {
-        const msg = await signIn(p, newPin)
-        if (msg) return fail(msg)
-      }
+      // الحساب يُنشأ أو يُعاد تعيين رمزه داخل قاعدة البيانات، ثم ندخل مباشرة
+      const ok = await api.activate(p, c, newPin)
+      if (!ok) return fail(BAD_INVITE)
+      const msg = await signIn(p, newPin)
+      if (msg) return fail(msg)
       // نجاح: مستمع حالة الدخول يتولى التنقل
     } catch (err) { fail(errMsg(err)) }
   }

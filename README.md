@@ -38,9 +38,7 @@ docs/ROADMAP.md       خطة المراحل القادمة
 
 ### ٢. إعدادات Auth في Supabase
 
-- أبقِ مزوّد **Email** مفعّلًا، و**عطّل Confirm email**. حساب الدخول يُنشأ داخليًا ببريد شكلي `9665XXXXXXXX@familybox.local` ولا يُرسل إليه أي بريد.
-- اضبط **Site URL** على `https://stoooof1.github.io/familybox/`.
-- لا حاجة لمزوّد SMS.
+لا يلزم أي إعداد: حساب الدخول يُنشأ داخل قاعدة البيانات بالدالة `activate_account` (مؤكَّدًا) ببريد داخلي شكلي `9665XXXXXXXX@familybox.local` لا يُرسل إليه شيء، والتسجيل العام عبر Supabase Auth مغلق بتريقر. لا حاجة لمزوّد SMS ولا لتعطيل Confirm email.
 
 ### ٣. الواجهة محليًا
 
