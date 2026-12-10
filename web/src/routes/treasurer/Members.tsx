@@ -172,24 +172,24 @@ export default function Members() {
       <Card title="قائمة الأعضاء" actions={!draft &&
         <button className="btn sm" onClick={() => { act.setOk(null); act.setError(null); setDraft(blank()) }}><Icon name="plus" size={16} />إضافة عضو</button>}>
         {loading && !data ? <Loading /> : !data?.length ? <p className="muted">لا يوجد أعضاء بعد.</p> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap"><table className="cards-sm">
             <thead><tr>
               <th>الاسم</th><th>الجوال</th><th>الدور</th><th>الحالة</th>
               <th>بداية الأقساط</th><th>الدخول</th><th></th>
             </tr></thead>
             <tbody>{data.map((m) => (
               <tr key={m.id}>
-                <td>{m.full_name}{m.email && <div className="muted" dir="ltr">{m.email}</div>}</td>
-                <td dir="ltr">{m.phone ? displayPhone(m.phone) : <Badge tone="warn">بلا جوال</Badge>}</td>
-                <td>{m.role === 'treasurer' ? <Badge>أمين</Badge> : 'عضو'}</td>
-                <td>{m.status === 'active' ? <Badge tone="good">نشط</Badge> : <Badge tone="muted">موقوف</Badge>}</td>
-                <td>{monthLabel(m.contributions_start)}</td>
-                <td>{m.user_id ? <Badge tone="good">مفعَّل</Badge>
+                <td className="cell-title">{m.full_name}{m.email && <div className="muted" dir="ltr">{m.email}</div>}</td>
+                <td data-label="الجوال"><span dir="ltr">{m.phone ? displayPhone(m.phone) : <Badge tone="warn">بلا جوال</Badge>}</span></td>
+                <td data-label="الدور">{m.role === 'treasurer' ? <Badge>أمين</Badge> : 'عضو'}</td>
+                <td data-label="الحالة">{m.status === 'active' ? <Badge tone="good">نشط</Badge> : <Badge tone="muted">موقوف</Badge>}</td>
+                <td data-label="بداية الأقساط">{monthLabel(m.contributions_start)}</td>
+                <td data-label="الدخول">{m.user_id ? <Badge tone="good">مفعَّل</Badge>
                   : !m.phone ? <><Badge tone="warn">بلا جوال</Badge><div className="muted" style={{ fontSize: '.8rem' }}>أضيفي الجوال أولًا</div></>
                   : m.invite_expires && new Date(m.invite_expires).getTime() > now
                     ? <Badge tone="warn">دعوة سارية حتى {dateLabel(m.invite_expires)}</Badge>
                     : <Badge tone="muted">لم يُفعَّل</Badge>}</td>
-                <td style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap' }}>
+                <td className="cell-actions"><div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap' }}>
                   <button className={m.phone ? 'btn secondary sm' : 'btn sm'} onClick={() => {
                     act.setOk(null); act.setError(null); setDraft(fromMember(m))
                     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -199,7 +199,7 @@ export default function Members() {
                       <Icon name="key" size={16} />{m.user_id ? 'إعادة تعيين الرمز السري' : 'إصدار رمز دعوة'}
                     </button>
                   )}
-                </td>
+                </div></td>
               </tr>
             ))}</tbody>
           </table></div>

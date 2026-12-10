@@ -93,29 +93,29 @@ export default function TreasurerHome() {
 
   const active = members.filter((m) => m.status === 'active')
   const noPhone = active.filter((m) => !m.phone)
-  const notLinked = active.filter((m) => m.phone && !m.user_id)
+  const notLinked = active.filter((m) => !m.user_id)
   const names = (list: { full_name: string }[]) => list.map((m) => m.full_name).join('، ')
   const steps: SetupStep[] = [
     {
-      key: 'phones', title: 'أدخِل أرقام جوالات الأعضاء', done: noPhone.length === 0, to: '/t/members', action: 'الأعضاء',
+      key: 'phones', title: 'أدخلي أرقام جوالات الأعضاء', done: noPhone.length === 0, to: '/t/members', action: 'الأعضاء',
       note: noPhone.length ? `ناقص: ${names(noPhone)}` : 'كل الأعضاء لديهم أرقام جوالات',
     },
     {
-      key: 'invites', title: 'أرسِل رموز الدعوة للأعضاء', done: notLinked.length === 0, to: '/t/members', action: 'الأعضاء',
+      key: 'invites', title: 'أرسلي رموز الدعوة للأعضاء', done: notLinked.length === 0, to: '/t/members', action: 'الأعضاء',
       note: notLinked.length
-        ? <>لم يفعّلوا حساباتهم: {names(notLinked)} — من صفحة الأعضاء اضغط «إصدار رمز دعوة» ثم أرسله بواتساب</>
-        : 'كل من لديه جوال فعّل حسابه',
+        ? <>لم يفعّلوا حساباتهم: {names(notLinked)} — من صفحة الأعضاء اضغطي «إصدار رمز دعوة» ثم أرسليه بواتساب</>
+        : 'كل الأعضاء فعّلوا حساباتهم',
     },
     {
-      key: 'installment', title: 'حدِّد القسط الشهري', done: s.monthly_installment > 0, to: '/t/settings', action: 'الإعدادات',
+      key: 'installment', title: 'حدّدي القسط الشهري', done: s.monthly_installment > 0, to: '/t/settings', action: 'الإعدادات',
       note: s.monthly_installment > 0 ? `القسط الحالي ${sar(s.monthly_installment)}` : 'لم يُحدَّد مبلغ القسط الشهري بعد',
     },
     {
-      key: 'equity', title: 'سجّل مجموع ما دفعه كل عضو سابقًا', done: s.unallocated === 0, to: '/t/settings', action: 'الإعدادات',
+      key: 'equity', title: 'سجّلي مجموع ما دفعه كل عضو سابقًا', done: s.unallocated === 0, to: '/t/settings', action: 'الإعدادات',
       note: `مبلغ غير موزّع على الأعضاء: ${sar(s.unallocated)} — يُوزَّع حسب ما دفعه كل عضو من أقساط قبل النظام، لتظهر نسبة ملكية كل عضو`,
     },
     {
-      key: 'reconcile', title: 'طابِق رصيد الحساب البنكي', done: recs.length > 0, to: '/t/settings', action: 'الإعدادات',
+      key: 'reconcile', title: 'طابقي الرصيد الفعلي (البنك + النقد بيدك)', done: recs.length > 0, to: '/t/settings', action: 'الإعدادات',
       note: `أدخل رصيد الحساب + النقد الذي بيدك (المجموع الحالي في النظام ${sar(s.cash)})`,
     },
   ]
