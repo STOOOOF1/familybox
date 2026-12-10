@@ -55,7 +55,7 @@ function LimitsCard({ s, onDone }: { s: FundSummary; onDone: () => void }) {
     if (!m || m <= 0) return act.setError('القسط الشهري غير صحيح')
     if (!Number.isFinite(r) || r < 0 || r > 100) return act.setError('نسبة الاحتياطي بين 0 و100')
     if (!noCap && (!ml || ml <= 0)) return act.setError('سقف القرض غير صحيح')
-    if (!mm || mm <= 0) return act.setError('أقصى مدة غير صحيحة')
+    if (!mm || mm <= 0) return act.setError('أقصى عدد للدفعات غير صحيح')
     if (await act.run(() => api.setSettings(m, r, ml, mm), 'تم حفظ الإعدادات')) onDone()
   }
 
@@ -72,7 +72,7 @@ function LimitsCard({ s, onDone }: { s: FundSummary; onDone: () => void }) {
           <Field label="سقف القرض (ريال)">
             <input inputMode="decimal" value={noCap ? '' : maxLoan} disabled={noCap} onChange={(e) => setMaxLoan(e.target.value)} />
           </Field>
-          <Field label="أقصى مدة (شهر)">
+          <Field label="أقصى عدد للدفعات (دفعة كل شهر)">
             <input type="number" min={1} value={maxMonths} onChange={(e) => setMaxMonths(e.target.value)} required />
           </Field>
         </div>
@@ -137,7 +137,7 @@ function OpeningCard({ s, members, onDone }: { s: FundSummary | null; members: M
     const m = parseInt(lMonths, 10)
     if (!lMember) return loanAct.setError('اختاري العضو')
     if (h == null || h <= 0) return loanAct.setError('أدخلي المبلغ المتبقي')
-    if (!m || m <= 0) return loanAct.setError('أدخلي عدد الأشهر المتبقية')
+    if (!m || m <= 0) return loanAct.setError('أدخلي عدد الدفعات المتبقية')
     if (!lFirst) return loanAct.setError('اختاري شهر أول قسط')
     if (await loanAct.run(() => api.openingLoan(lMember, h, m, asMonth(lFirst), null), 'تم تسجيل الدين القائم')) {
       setLAmount(''); setLMonths(''); onDone()
@@ -190,7 +190,7 @@ function OpeningCard({ s, members, onDone }: { s: FundSummary | null; members: M
           <div className="row">
             <Field label="العضو">{memberSelect(lMember, setLMember)}</Field>
             <Field label="المبلغ المتبقي (ريال)"><input inputMode="decimal" value={lAmount} onChange={(e) => setLAmount(e.target.value)} required /></Field>
-            <Field label="الأشهر المتبقية"><input type="number" min={1} value={lMonths} onChange={(e) => setLMonths(e.target.value)} required /></Field>
+            <Field label="عدد الدفعات المتبقية"><input type="number" min={1} value={lMonths} onChange={(e) => setLMonths(e.target.value)} required /></Field>
             <Field label="شهر أول قسط"><input type="month" value={lFirst} onChange={(e) => setLFirst(e.target.value)} required /></Field>
             <button className="secondary" disabled={loanAct.busy}>تسجيل</button>
           </div>

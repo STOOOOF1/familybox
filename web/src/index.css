@@ -257,3 +257,7 @@ td.num, th.num { font-variant-numeric: tabular-nums; }
   table.cards-sm td.cell-actions { padding-top: .6rem; }
   table.cards-sm td.cell-actions .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* تاريخ ميلادي + هجري */
+.dual-date { display: inline-flex; flex-direction: column; line-height: 1.35; }
+.dual-date small { color: var(--muted); font-size: .8rem; }

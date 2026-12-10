@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { sar, monthLabel } from '../lib/money'
+import { sar, gregDateLabel, hijriLabel } from '../lib/money'
 import Icon, { type IconName } from './Icon'
 import type { ScheduleRow } from '../lib/api'
 
@@ -50,18 +50,23 @@ export function LoanScheduleTable({ rows }: { rows: ScheduleRow[] }) {
   const thisMonth = new Date().toISOString().slice(0, 7)
   return (
     <div className="table-wrap"><table>
-      <thead><tr><th>#</th><th>الشهر</th><th>القسط</th><th>المسدد</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>#</th><th>تاريخ الاستحقاق</th><th>القسط</th><th>المسدد</th><th>الحالة</th></tr></thead>
       <tbody>{rows.map((r) => {
         const done = r.paid >= r.amount
         const late = !done && r.due_month.slice(0, 7) < thisMonth
         return <tr key={r.seq}>
-          <td>{r.seq}</td><td>{monthLabel(r.due_month)}</td><td>{sar(r.amount)}</td><td>{sar(r.paid)}</td>
+          <td>{r.seq}</td><td><DualDate iso={r.due_month} /></td><td>{sar(r.amount)}</td><td>{sar(r.paid)}</td>
           <td>{done ? <Badge tone="good">مسدد</Badge> : late ? <Badge tone="warn">متأخر</Badge> : r.paid > 0 ? <Badge>جزئي</Badge> : <Badge tone="muted">قادم</Badge>}</td>
         </tr>
       })}</tbody>
     </table></div>
   )
 }
+
+/** تاريخ ميلادي وتحته الهجري */
+export const DualDate = ({ iso }: { iso: string }) => (
+  <span className="dual-date"><span>{gregDateLabel(iso)}</span><small>{hijriLabel(iso)}</small></span>
+)
 
 /** ترويسة صفحة بأيقونة وعنوان ووصف قصير */
 export const PageHead = ({ icon, title, sub, actions }: { icon: IconName; title: string; sub?: ReactNode; actions?: ReactNode }) => (

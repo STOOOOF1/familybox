@@ -45,7 +45,7 @@ export default function Loans() {
       {head}
       <Hint>
         عند استلام سداد من عضو افتحي القرض واضغطي «تسجيل سداد». الديون القديمة مسجلة باسم «دين سابق»
-        ومستحقة في يناير ٢٠٢٧ ويمكن سدادها على دفعات.
+        ومستحقة في يناير ٢٠٢٧ (رجب ١٤٤٨هـ) ويمكن سدادها على دفعات.
       </Hint>
       {data.pending > 0 && (
         <Alert kind="info">
@@ -82,7 +82,7 @@ export default function Loans() {
             <div className="row" style={{ gap: '1.5rem' }}>
               <span>المبلغ: <strong>{sar(loan.amount)}</strong></span>
               <span>المتبقي: <strong>{sar(outstanding)}</strong></span>
-              <span>المدة: {loan.months} شهرًا</span>
+              <span>عدد الدفعات: {loan.months}</span>
               <span className="muted">{dateLabel(loan.requested_at)}</span>
             </div>
             {loan.purpose && <p className="muted" style={{ margin: 0 }}>الغرض: {loan.purpose}</p>}

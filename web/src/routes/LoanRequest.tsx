@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useAsync } from '../lib/useAsync'
-import { sar, toHalalas } from '../lib/money'
-import { Alert, Card, Field, Loading, PageHead, Stat, Stats, useAction } from '../components/ui'
+import { sar, toHalalas, hijriMonthRange } from '../lib/money'
+import { Alert, Card, DualDate, Field, Loading, PageHead, Stat, Stats, useAction } from '../components/ui'
 
 export default function LoanRequest() {
   const { member } = useAuth()
@@ -38,6 +38,12 @@ export default function LoanRequest() {
   const base = valid ? Math.floor(amount / m) : 0
   const last = valid ? amount - base * (m - 1) : 0
   const disabled = data.hasPending || act.busy
+  // الدفعة الأولى أول الشهر القادم (كما يعتمدها النظام عند الموافقة)، ثم دفعة كل شهر
+  const now = new Date()
+  const dueDates = Array.from({ length: m }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() + 1 + i, 1)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+  })
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -54,7 +60,7 @@ export default function LoanRequest() {
       <Stats>
         <Stat icon="wallet" label="المتاح للإقراض الآن" value={sar(Math.max(0, s.available))} tone={s.available > 0 ? 'good' : 'warn'} />
         <Stat icon="scale" label="الحد الأعلى للقرض" value={s.max_loan === null ? 'لا يوجد سقف' : sar(s.max_loan)} />
-        <Stat icon="calendar" label="أقصى مدة للسداد" value={`${maxMonths} شهر`} />
+        <Stat icon="calendar" label="أقصى عدد للدفعات" value={`${maxMonths} دفعة شهرية`} />
       </Stats>
 
       {data.hasPending && (
@@ -69,9 +75,9 @@ export default function LoanRequest() {
               <Field label="المبلغ (ريال)">
                 <input inputMode="decimal" required value={amountStr} onChange={(e) => setAmountStr(e.target.value)} placeholder="مثال: 5000" />
               </Field>
-              <Field label="مدة السداد (أشهر)">
+              <Field label="عدد الدفعات (دفعة كل شهر)">
                 <select value={m} onChange={(e) => setMonths(Number(e.target.value))}>
-                  {Array.from({ length: maxMonths }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                  {Array.from({ length: maxMonths }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 1 ? 'دفعة واحدة' : n === 2 ? 'دفعتان' : `${n} دفعات`}</option>)}
                 </select>
               </Field>
             </div>
@@ -80,11 +86,18 @@ export default function LoanRequest() {
             </Field>
 
             {valid && !limitError && (
-              <p className="muted">
-                القسط الشهري ≈ {sar(base)}
-                {m > 1 && last !== base && <> (والقسط الأخير {sar(last)})</>}
-                {' '}لمدة {m} شهر — المجموع {sar(amount)} فقط، قرض حسن بلا أي زيادة أو رسوم.
-              </p>
+              <div className="schedule-preview">
+                <p className="muted" style={{ marginTop: 0 }}>
+                  {m === 1 ? 'دفعة واحدة' : `${m} دفعات شهرية`} — المجموع {sar(amount)} فقط، بلا أي زيادة أو رسوم.
+                  {' '}تبدأ من {hijriMonthRange(dueDates[0])} وتنتهي في {hijriMonthRange(dueDates[m - 1])}.
+                </p>
+                <div className="table-wrap"><table>
+                  <thead><tr><th>#</th><th>تاريخ الاستحقاق</th><th>المبلغ</th></tr></thead>
+                  <tbody>{dueDates.map((d, i) => (
+                    <tr key={d}><td>{i + 1}</td><td><DualDate iso={d} /></td><td>{sar(i === m - 1 ? last : base)}</td></tr>
+                  ))}</tbody>
+                </table></div>
+              </div>
             )}
             {limitError && <Alert>{limitError}</Alert>}
             <Alert>{act.error}</Alert>

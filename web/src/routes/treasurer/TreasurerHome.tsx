@@ -56,7 +56,7 @@ function PendingRequest({ loan, member, onDone }: { loan: Loan; member?: MemberO
 
   return (
     <div className="card">
-      <p><strong>{member?.full_name ?? 'عضو'}</strong> — {sar(loan.amount)} على {loan.months} شهر <span className="muted">({dateLabel(loan.requested_at)})</span></p>
+      <p><strong>{member?.full_name ?? 'عضو'}</strong> — {sar(loan.amount)} على {loan.months} دفعات شهرية <span className="muted">({dateLabel(loan.requested_at)})</span></p>
       <p>الغرض: {loan.purpose}</p>
       {member && (
         <p className="muted">

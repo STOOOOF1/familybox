@@ -41,7 +41,7 @@ function LoanItem({ loan, paid, onChanged }: { loan: Loan; paid: number; onChang
       </div>
       <p>{loan.purpose}</p>
       <p className="muted">
-        {loan.is_opening ? 'دين سابق' : `تاريخ الطلب: ${dateLabel(loan.requested_at)}`} · {loan.months} شهرًا
+        {loan.is_opening ? 'دين سابق' : `تاريخ الطلب: ${dateLabel(loan.requested_at)}`} · {loan.months} دفعات شهرية
       </p>
       {loan.decision_note && <p className="muted">ملاحظة أمين الصندوق: {loan.decision_note}</p>}
       {hasSchedule && (
