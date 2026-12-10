@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { api, statusLabel, type Loan, type ScheduleRow } from '../../lib/api'
 import { sar, toHalalas, today, dateLabel } from '../../lib/money'
 import { useAsync } from '../../lib/useAsync'
-import { Alert, Badge, Card, Field, Loading, LoanScheduleTable, useAction } from '../../components/ui'
+import { Alert, Badge, Card, Field, Hint, Loading, LoanScheduleTable, PageHead, useAction } from '../../components/ui'
+import Icon from '../../components/Icon'
 
 type Tab = 'active' | 'repaid' | 'all'
 type Row = { loan: Loan; schedule: ScheduleRow[] }
@@ -31,8 +32,9 @@ export default function Loans() {
     }
   })
 
-  if (loading && !data) return <div><h1>القروض</h1><Loading /></div>
-  if (error && !data) return <div><h1>القروض</h1><Alert>{error}</Alert></div>
+  const head = <PageHead icon="coins" title="القروض" sub="القروض القائمة وجداول سدادها وتسجيل الدفعات" />
+  if (loading && !data) return <div>{head}<Loading /></div>
+  if (error && !data) return <div>{head}<Alert>{error}</Alert></div>
   if (!data) return null
 
   const rows = data.rows.filter((r) => tab === 'all' || r.loan.status === tab)
@@ -40,7 +42,11 @@ export default function Loans() {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
-      <h1>القروض</h1>
+      {head}
+      <Hint>
+        عند استلام سداد من عضو افتحي القرض واضغطي «تسجيل سداد». الديون القديمة مسجلة باسم «دين سابق»
+        ومستحقة في يناير ٢٠٢٧ ويمكن سدادها على دفعات.
+      </Hint>
       {data.pending > 0 && (
         <Alert kind="info">
           <Link to="/t">طلبات بانتظار القرار ({data.pending})</Link>
@@ -70,7 +76,8 @@ export default function Loans() {
               {loan.is_opening && <Badge tone="muted">دين سابق</Badge>}{' '}
               {overdue > 0 && <Badge tone="warn">{overdue} قسط متأخر</Badge>}
             </>}
-            actions={<button className="secondary" onClick={() => setOpen(isOpen ? null : loan.id)}>{isOpen ? 'إخفاء' : 'التفاصيل والسداد'}</button>}
+            actions={<button className={isOpen ? 'btn secondary sm' : 'btn sm'} onClick={() => setOpen(isOpen ? null : loan.id)}>
+              <Icon name={isOpen ? 'x' : 'cash'} size={16} />{isOpen ? 'إخفاء' : 'التفاصيل وتسجيل سداد'}</button>}
           >
             <div className="row" style={{ gap: '1.5rem' }}>
               <span>المبلغ: <strong>{sar(loan.amount)}</strong></span>
@@ -104,7 +111,7 @@ function RepaymentForm({ loan, defaultAmount, max, onDone }: { loan: Loan; defau
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const h = toHalalas(amount)
-    if (!h || h <= 0) return act.setError('أدخل مبلغًا صحيحًا')
+    if (!h || h <= 0) return act.setError('أدخلي مبلغًا صحيحًا')
     if (h > max) return act.setError(`المبلغ أكبر من المتبقي (${sar(max)})`)
     if (await act.run(() => api.repayment(loan.id, h, date, note.trim() || null), 'تم تسجيل السداد')) {
       setNote('')
@@ -124,7 +131,7 @@ function RepaymentForm({ loan, defaultAmount, max, onDone }: { loan: Loan; defau
         <Field label="ملاحظة">
           <input value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <button disabled={act.busy}>{act.busy ? 'جارٍ الحفظ…' : 'تسجيل'}</button>
+        <button className="btn" disabled={act.busy}><Icon name="check" size={18} />{act.busy ? 'جارٍ الحفظ…' : 'تسجيل السداد'}</button>
       </div>
       <Alert>{act.error}</Alert>
       <Alert kind="ok">{act.ok}</Alert>

@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useAsync } from '../lib/useAsync'
 import { sar, toHalalas } from '../lib/money'
-import { Alert, Card, Field, Loading, Stat, Stats, useAction } from '../components/ui'
+import { Alert, Card, Field, Loading, PageHead, Stat, Stats, useAction } from '../components/ui'
 
 export default function LoanRequest() {
   const { member } = useAuth()
@@ -50,11 +50,11 @@ export default function LoanRequest() {
 
   return (
     <>
-      <h1>طلب قرض حسن</h1>
+      <PageHead icon="hand" title="طلب قرض حسن" sub="بلا أي زيادة أو رسوم" />
       <Stats>
-        <Stat label="المتاح للإقراض الآن" value={sar(Math.max(0, s.available))} tone={s.available > 0 ? 'good' : 'warn'} />
-        <Stat label="الحد الأعلى للقرض" value={s.max_loan === null ? 'لا يوجد سقف' : sar(s.max_loan)} />
-        <Stat label="أقصى مدة للسداد" value={`${maxMonths} شهر`} />
+        <Stat icon="wallet" label="المتاح للإقراض الآن" value={sar(Math.max(0, s.available))} tone={s.available > 0 ? 'good' : 'warn'} />
+        <Stat icon="scale" label="الحد الأعلى للقرض" value={s.max_loan === null ? 'لا يوجد سقف' : sar(s.max_loan)} />
+        <Stat icon="calendar" label="أقصى مدة للسداد" value={`${maxMonths} شهر`} />
       </Stats>
 
       {data.hasPending && (

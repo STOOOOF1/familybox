@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { sar, monthLabel } from '../lib/money'
+import Icon, { type IconName } from './Icon'
 import type { ScheduleRow } from '../lib/api'
 
 export const Card = ({ title, actions, children }: { title?: ReactNode; actions?: ReactNode; children: ReactNode }) => (
@@ -9,9 +10,9 @@ export const Card = ({ title, actions, children }: { title?: ReactNode; actions?
   </section>
 )
 
-export const Stat = ({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'good' | 'warn' | 'bad' }) => (
+export const Stat = ({ label, value, hint, tone, icon }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'good' | 'warn' | 'bad'; icon?: IconName }) => (
   <div className={`stat ${tone ?? ''}`}>
-    <span className="stat-l">{label}</span>
+    <span className="stat-l">{icon && <Icon name={icon} size={16} />}{label}</span>
     <strong className="stat-v">{value}</strong>
     {hint && <small className="stat-h">{hint}</small>}
   </div>
@@ -61,3 +62,16 @@ export function LoanScheduleTable({ rows }: { rows: ScheduleRow[] }) {
     </table></div>
   )
 }
+
+/** ترويسة صفحة بأيقونة وعنوان ووصف قصير */
+export const PageHead = ({ icon, title, sub, actions }: { icon: IconName; title: string; sub?: ReactNode; actions?: ReactNode }) => (
+  <div className="page-head">
+    <span className="page-icon"><Icon name={icon} size={24} /></span>
+    <div style={{ flex: 1 }}><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+    {actions}
+  </div>
+)
+
+/** صندوق إرشاد */
+export const Hint = ({ children, icon = 'info' }: { children: ReactNode; icon?: IconName }) =>
+  <div className="hint"><Icon name={icon} size={18} /><div>{children}</div></div>

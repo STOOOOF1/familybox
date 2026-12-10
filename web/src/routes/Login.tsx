@@ -3,8 +3,11 @@ import { supabase } from '../lib/supabase'
 import { api, errMsg } from '../lib/api'
 import { normalizePhone, loginEmail } from '../lib/phone'
 import { Alert, Field } from '../components/ui'
+import Icon from '../components/Icon'
 
 type Mode = 'login' | 'activate'
+
+const tabStyle = { flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '.4rem' } as const
 
 const BAD_PHONE = 'رقم جوال سعودي غير صحيح'
 const BAD_CREDS = 'رقم الجوال أو الرمز السري غير صحيح'
@@ -86,16 +89,21 @@ export default function Login() {
 
   return (
     <div className="center">
-      <section className="card narrow">
-        <h1>صندوق العائلة</h1>
-        <div role="tablist" style={{ display: 'flex', gap: '.5rem', marginBottom: '1rem' }}>
-          <button type="button" role="tab" aria-selected={mode === 'login'} style={{ flex: 1 }}
+      <section className="card narrow" style={{ padding: '1.75rem 1.5rem' }}>
+        <header style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={56} height={56}
+            style={{ display: 'block', margin: '0 auto .75rem' }} />
+          <h1 style={{ margin: 0 }}>صندوق العائلة</h1>
+          <p className="muted" style={{ margin: '.35rem 0 0' }}>قرض حسن بين أفراد العائلة</p>
+        </header>
+        <div role="tablist" style={{ display: 'flex', gap: '.5rem', marginBottom: '1.25rem' }}>
+          <button type="button" role="tab" aria-selected={mode === 'login'} style={tabStyle}
             className={mode === 'login' ? '' : 'secondary'} disabled={busy} onClick={() => switchMode('login')}>
-            الدخول
+            <Icon name="user" size={18} />الدخول
           </button>
-          <button type="button" role="tab" aria-selected={mode === 'activate'} style={{ flex: 1 }}
+          <button type="button" role="tab" aria-selected={mode === 'activate'} style={tabStyle}
             className={mode === 'activate' ? '' : 'secondary'} disabled={busy} onClick={() => switchMode('activate')}>
-            تفعيل / نسيت الرمز
+            <Icon name="key" size={18} />تفعيل / نسيت الرمز
           </button>
         </div>
 

@@ -2,7 +2,8 @@ import { Fragment, useState, type FormEvent } from 'react'
 import { api, type MemberOverview } from '../../lib/api'
 import { sar, toHalalas, monthLabel, thisMonth, today } from '../../lib/money'
 import { useAsync } from '../../lib/useAsync'
-import { Alert, Badge, Card, Field, Loading, Stat, Stats, useAction } from '../../components/ui'
+import { Alert, Badge, Card, Field, Hint, Loading, PageHead, Stat, Stats, useAction } from '../../components/ui'
+import Icon from '../../components/Icon'
 
 type Form = { memberId: string; amount: string; date: string; note: string }
 
@@ -42,10 +43,10 @@ export default function Contributions() {
     e.preventDefault()
     if (!form) return
     const amount = toHalalas(form.amount)
-    if (!amount || amount <= 0) return act.setError('أدخل مبلغًا صحيحًا')
-    if (!form.date) return act.setError('حدد تاريخ الدفع')
+    if (!amount || amount <= 0) return act.setError('أدخلي مبلغًا صحيحًا')
+    if (!form.date) return act.setError('حددي تاريخ الدفع')
     const already = paidBy.get(m.member_id) ?? 0
-    if (already > 0 && !confirm(`سُجّل لـ«${m.full_name}» ${sar(already)} عن ${monthLabel(period)}. هل تريد تسجيل دفعة إضافية؟`)) return
+    if (already > 0 && !confirm(`سُجّل لـ«${m.full_name}» ${sar(already)} عن ${monthLabel(period)}. هل تريدين تسجيل دفعة إضافية؟`)) return
     const ok = await act.run(
       () => api.contribution(m.member_id, amount, period, form.date, form.note.trim() || null),
       `تم تسجيل ${sar(amount)} لـ«${m.full_name}» عن ${monthLabel(period)}`)
@@ -54,9 +55,10 @@ export default function Contributions() {
 
   return (
     <>
-      <h1>الأقساط الشهرية</h1>
+      <PageHead icon="calendar" title="الأقساط الشهرية" sub="تسجيل أقساط الأعضاء ومتابعة المتأخرين" />
+      <Hint>اختاري الشهر، ثم اضغطي «تسجيل» أمام كل عضو دفع قسطه. لا غرامة على التأخير.</Hint>
       <Alert>{error}</Alert>
-      {data && installment === 0 && <Alert kind="info">حدد القسط الشهري من الإعدادات</Alert>}
+      {data && installment === 0 && <Alert kind="info">حددي القسط الشهري من الإعدادات</Alert>}
       <Alert kind="ok">{act.ok}</Alert>
 
       <Card title={`أقساط ${monthLabel(period)}`} actions={
@@ -67,10 +69,10 @@ export default function Contributions() {
         {loading && !data ? <Loading /> : (
           <>
             <Stats>
-              <Stat label="المحصّل هذا الشهر" value={sar(collected)}
+              <Stat icon="cash" label="المحصّل هذا الشهر" value={sar(collected)}
                 tone={expected > 0 && collected >= expected ? 'good' : undefined} />
-              <Stat label="المتوقع" value={sar(expected)} hint={`${members.length} عضو × ${sar(installment)}`} />
-              <Stat label="دفعوا" value={`${paidCount} / ${members.length}`}
+              <Stat icon="chart" label="المتوقع" value={sar(expected)} hint={`${members.length} عضو × ${sar(installment)}`} />
+              <Stat icon="users" label="دفعوا" value={`${paidCount} / ${members.length}`}
                 tone={paidCount < members.length ? 'warn' : 'good'} />
             </Stats>
             {!members.length ? <p className="muted">لا يوجد أعضاء نشطون مطالبون بقسط هذا الشهر.</p> : (
@@ -87,7 +89,7 @@ export default function Contributions() {
                           ? <Badge tone={installment && paid < installment ? 'warn' : 'good'}>{sar(paid)}</Badge>
                           : <Badge tone="muted">لم يدفع</Badge>}</td>
                         <td>{m.missed > 0 ? <Badge tone="warn">{m.missed} شهر</Badge> : <Badge tone="good">لا يوجد</Badge>}</td>
-                        <td>{!editing && <button className="link" onClick={() => open(m)}>تسجيل</button>}</td>
+                        <td>{!editing && <button className="btn sm" onClick={() => open(m)}><Icon name="plus" size={16} />تسجيل</button>}</td>
                       </tr>
                       {editing && form && (
                         <tr><td colSpan={4}>
@@ -106,8 +108,8 @@ export default function Contributions() {
                             </div>
                             <Alert>{act.error}</Alert>
                             <div className="row">
-                              <button disabled={act.busy}>{act.busy ? 'جارٍ التسجيل…' : `تسجيل عن ${monthLabel(period)}`}</button>
-                              <button type="button" className="secondary" onClick={() => setForm(null)}>إلغاء</button>
+                              <button className="btn" disabled={act.busy}><Icon name="check" size={18} />{act.busy ? 'جارٍ التسجيل…' : `تسجيل عن ${monthLabel(period)}`}</button>
+                              <button type="button" className="btn secondary" onClick={() => setForm(null)}>إلغاء</button>
                             </div>
                           </form>
                         </td></tr>

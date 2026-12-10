@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 
 export type Member = {
-  id: string; user_id: string | null; email: string | null; full_name: string; phone: string
+  id: string; user_id: string | null; email: string | null; full_name: string; phone: string | null
   role: 'member' | 'treasurer'; status: 'active' | 'inactive'; contributions_start: string
   invite_expires: string | null
 }
@@ -78,7 +78,7 @@ export const api = {
     if (error) throw error
     return data as Member[]
   },
-  async saveMember(m: Partial<Omit<Member, 'invite_expires' | 'user_id'>> & { phone: string; full_name: string }) {
+  async saveMember(m: Partial<Omit<Member, 'invite_expires' | 'user_id'>> & { full_name: string }) {
     const row = { ...m, email: m.email?.trim().toLowerCase() || null }
     const { error } = m.id
       ? await supabase.from('members').update(row).eq('id', m.id)

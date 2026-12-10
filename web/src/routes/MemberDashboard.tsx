@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useAsync } from '../lib/useAsync'
 import { api, statusLabel, kindLabel, type Loan, type LedgerEntry } from '../lib/api'
 import { sar, monthLabel, dateLabel } from '../lib/money'
-import { Card, Stat, Stats, Alert, Loading, Badge, useAction, LoanScheduleTable } from '../components/ui'
+import { Card, Stat, Stats, Alert, Loading, Badge, useAction, LoanScheduleTable, PageHead, Hint } from '../components/ui'
+import Icon from '../components/Icon'
 
 const statusTone: Record<Loan['status'], 'good' | 'warn' | 'bad' | 'muted' | undefined> = {
   pending: 'warn', active: undefined, repaid: 'good', rejected: 'bad', cancelled: 'muted',
@@ -73,7 +74,6 @@ function entryAmount(e: LedgerEntry) {
 
 export default function MemberDashboard() {
   const { member } = useAuth()
-  const navigate = useNavigate()
   const id = member?.id ?? ''
   const summary = useAsync(() => api.summary(), [])
   const overview = useAsync(() => api.overview(), [])
@@ -97,16 +97,18 @@ export default function MemberDashboard() {
 
   return (
     <>
-      <h1>مرحبًا، {firstName}</h1>
+      <PageHead icon="home" title={`مرحبًا، ${firstName}`} sub="ملخص حسابك في صندوق العائلة" />
+
+      <Hint>يمكنك طلب قرض حسن بلا أي زيادة من «طلب قرض». الأقساط والسداد يسجّلها أمين الصندوق.</Hint>
 
       <Card title="الصندوق">
         {summary.loading && !s ? <Loading /> : summary.error ? <Alert>{summary.error}</Alert> : s && (
           <Stats>
-            <Stat label="إجمالي الصندوق" value={sar(s.assets)} />
-            <Stat label="النقد في الحساب" value={sar(s.cash)} />
-            <Stat label="ديون قائمة على الأعضاء" value={sar(s.receivables)} />
-            <Stat label="المتاح للإقراض الآن" value={sar(s.available)} hint={`بعد احتياطي ${pct.format(s.reserve_percent)}٪`} />
-            <Stat label="القسط الشهري" value={sar(s.monthly_installment)} />
+            <Stat icon="wallet" label="إجمالي الصندوق" value={sar(s.assets)} />
+            <Stat icon="bank" label="النقد في الحساب" value={sar(s.cash)} />
+            <Stat icon="coins" label="ديون قائمة على الأعضاء" value={sar(s.receivables)} />
+            <Stat icon="hand" label="المتاح للإقراض الآن" value={sar(s.available)} hint={`بعد احتياطي ${pct.format(s.reserve_percent)}٪`} />
+            <Stat icon="calendar" label="القسط الشهري" value={sar(s.monthly_installment)} />
           </Stats>
         )}
       </Card>
@@ -115,10 +117,12 @@ export default function MemberDashboard() {
         {overview.loading && !overview.data ? <Loading /> : overview.error ? <Alert>{overview.error}</Alert> : me ? (
           <>
             <Stats>
-              <Stat label="مجموع أقساطي" value={sar(me.equity)} />
-              <Stat label="نسبة ملكيتي" value={me.ownership_percent == null ? '—' : `${pct.format(me.ownership_percent)}٪`} />
-              <Stat label="ديني القائم" value={sar(me.outstanding)} tone={me.outstanding > 0 ? 'warn' : undefined} />
-              <Stat label="أشهر متأخرة" value={pct.format(me.missed)} tone={me.missed > 0 ? 'bad' : 'good'} />
+              <Stat icon="coins" label="مجموع أقساطي" value={sar(me.equity)} />
+              <Stat icon="chart" label="نسبة ملكيتي"
+                value={me.ownership_percent == null ? '—' : `${pct.format(me.ownership_percent)}٪`}
+                hint={me.ownership_percent == null ? 'لم تُسجَّل أقساطك السابقة بعد' : undefined} />
+              <Stat icon={me.outstanding > 0 ? 'alert' : 'coins'} label="ديني القائم" value={sar(me.outstanding)} tone={me.outstanding > 0 ? 'warn' : undefined} />
+              <Stat icon="clock" label="أشهر متأخرة" value={pct.format(me.missed)} tone={me.missed > 0 ? 'bad' : 'good'} />
             </Stats>
             {missed.error && <Alert>{missed.error}</Alert>}
             {missedList.length > 0 && (
@@ -130,7 +134,7 @@ export default function MemberDashboard() {
         ) : <p className="muted">لا توجد بيانات لحسابك بعد.</p>}
       </Card>
 
-      <Card title="قروضي" actions={<button type="button" onClick={() => navigate('/loan')}>طلب قرض حسن</button>}>
+      <Card title="قروضي" actions={<Link to="/loan" className="btn"><Icon name="hand" size={18} />طلب قرض حسن</Link>}>
         {loans.loading && !loans.data ? <Loading /> : loans.error ? <Alert>{loans.error}</Alert> :
           !loans.data?.length ? <p className="muted">لا توجد قروض.</p> : (
             loans.data.map((l) => (
