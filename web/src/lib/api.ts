@@ -3,9 +3,9 @@ import { supabase } from './supabase'
 export type Member = {
   id: string; user_id: string | null; email: string | null; full_name: string; phone: string | null
   role: 'member' | 'treasurer'; status: 'active' | 'inactive'; contributions_start: string
-  invite_expires: string | null
+  invite_expires: string | null; must_change_pin: boolean
 }
-const MEMBER_COLS = 'id,user_id,email,full_name,phone,role,status,contributions_start,invite_expires'
+const MEMBER_COLS = 'id,user_id,email,full_name,phone,role,status,contributions_start,invite_expires,must_change_pin'
 export type FundSummary = {
   cash: number; receivables: number; assets: number; equity: number; unallocated: number
   reserve: number; available: number; reserve_percent: number; monthly_installment: number
@@ -78,7 +78,7 @@ export const api = {
     if (error) throw error
     return data as Member[]
   },
-  async saveMember(m: Partial<Omit<Member, 'invite_expires' | 'user_id'>> & { full_name: string }) {
+  async saveMember(m: Partial<Omit<Member, 'invite_expires' | 'user_id' | 'must_change_pin'>> & { full_name: string }) {
     const row = { ...m, email: m.email?.trim().toLowerCase() || null }
     const { error } = m.id
       ? await supabase.from('members').update(row).eq('id', m.id)
@@ -92,6 +92,7 @@ export const api = {
   },
   createInvite: (member: string) => rpc<string>('create_invite', { p_member: member }),
   /** تفعيل الحساب أول مرة أو إعادة تعيين الرمز السري برمز دعوة */
+  changeMyPin: (pin: string) => rpc<void>('change_my_pin', { p_new_pin: pin }),
   activate: (phone: string, code: string, pin: string) =>
     rpc<boolean>('activate_account', { p_phone: phone, p_code: code, p_new_pin: pin }),
   requestLoan: (amount: number, purpose: string, months: number) =>

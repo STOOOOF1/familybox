@@ -184,7 +184,7 @@ export default function Members() {
                 <td data-label="الدور">{m.role === 'treasurer' ? <Badge>أمين</Badge> : 'عضو'}</td>
                 <td data-label="الحالة">{m.status === 'active' ? <Badge tone="good">نشط</Badge> : <Badge tone="muted">موقوف</Badge>}</td>
                 <td data-label="بداية الأقساط">{monthLabel(m.contributions_start)}</td>
-                <td data-label="الدخول">{m.user_id ? <Badge tone="good">مفعَّل</Badge>
+                <td data-label="الدخول">{m.user_id ? (m.must_change_pin ? <Badge tone="warn">لم يدخل بعد (الرمز المبدئي)</Badge> : <Badge tone="good">مفعَّل</Badge>)
                   : !m.phone ? <><Badge tone="warn">بلا جوال</Badge><div className="muted" style={{ fontSize: '.8rem' }}>أضيفي الجوال أولًا</div></>
                   : m.invite_expires && new Date(m.invite_expires).getTime() > now
                     ? <Badge tone="warn">دعوة سارية حتى {dateLabel(m.invite_expires)}</Badge>

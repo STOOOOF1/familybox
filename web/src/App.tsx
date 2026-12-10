@@ -5,6 +5,7 @@ import { configured } from './lib/supabase'
 import Layout from './components/Layout'
 import { Alert, Loading } from './components/ui'
 import Login from './routes/Login'
+import ChangePin from './routes/ChangePin'
 import MemberDashboard from './routes/MemberDashboard'
 import LoanRequest from './routes/LoanRequest'
 import TreasurerHome from './routes/treasurer/TreasurerHome'
@@ -25,6 +26,7 @@ function Gate({ children }: { children: ReactNode }) {
       <button onClick={signOut}>خروج</button>
     </div>
   )
+  if (member.must_change_pin) return <ChangePin />
   return <>{children}</>
 }
 

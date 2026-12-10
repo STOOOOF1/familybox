@@ -91,7 +91,7 @@ button.icon-btn:hover { background: var(--line-2); }
 .tabbar {
   position: fixed; inset-inline: 0; bottom: 0; z-index: 30; display: none;
   height: calc(var(--tab-h) + var(--safe-b)); padding-bottom: var(--safe-b);
-  background: rgba(255,255,255,.96); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  background: #fff;
   border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(20,40,34,.05);
 }
 .tab, button.tab {
